@@ -181,8 +181,8 @@ test('interactive terrain previews reduce work without changing saved settings',
   const hydraulic = presets['Hydraulic Mountains'];
   const original = structuredClone(hydraulic);
   const preview = interactiveConfig(hydraulic);
-  assert.equal(preview.chunk.resolution, 40);
-  assert.equal(preview.erosionParameters?.rainfall, hydraulic.erosionParameters.rainfall * 0.35);
+  assert.equal(preview.chunk.resolution, 64);
+  assert.equal(preview.erosionParameters?.rainfall, hydraulic.erosionParameters.rainfall * 0.8);
   assert.equal(preview.erosionParameters?.hydraulicDepth, hydraulic.erosionParameters.hydraulicDepth);
   assert.deepEqual(hydraulic, original);
   const alpine = presets['Alpine Ridge'];
@@ -192,13 +192,13 @@ test('interactive terrain previews reduce work without changing saved settings',
 
 test('live previews preserve detailed topology and land exactly on their anchor', async () => {
   const { applyPreviewDelta, interactiveConfig } = await import('../src/terrain-preview');
-  const project = { ...presets['Hydraulic Mountains'], chunk: { ...presets['Hydraulic Mountains'].chunk, resolution: 64 } };
+  const project = { ...presets['Hydraulic Mountains'], chunk: { ...presets['Hydraulic Mountains'].chunk, resolution: 80 } };
   const evaluate = compile(project);
   const full = generateTerrain(project.chunk, evaluate, project.erosion, project.erosionParameters);
   const coarse = interactiveConfig(project);
   const reference = generateTerrain(coarse.chunk, evaluate, coarse.erosion, coarse.erosionParameters);
   const settled = applyPreviewDelta(full, reference, reference);
-  assert.equal(settled.chunk.resolution, 64);
+  assert.equal(settled.chunk.resolution, 80);
   assert.deepEqual(settled.heights, full.heights);
   assert.deepEqual(settled.slopes, full.slopes);
   assert.deepEqual(settled.baseHeights, full.baseHeights);
@@ -207,4 +207,18 @@ test('live previews preserve detailed topology and land exactly on their anchor'
   assert.equal(adjusted.stats.vertices, full.stats.vertices);
   assert.notDeepEqual(adjusted.heights, full.heights);
   assert.deepEqual(adjusted.baseHeights, full.baseHeights);
+});
+
+test('slider refinement interpolates the same mesh between preview and exact terrain', async () => {
+  const { blendPreviewToExact } = await import('../src/terrain-preview');
+  const { chunk } = config('0');
+  const start = generateTerrain(chunk, () => 2);
+  const finish = generateTerrain(chunk, () => 6);
+  const midpoint = blendPreviewToExact(start, finish, 0.5);
+  assert.ok(midpoint.heights.every(height => height === 4));
+  assert.equal(midpoint.stats.min, 4);
+  assert.equal(midpoint.stats.mean, 4);
+  assert.equal(midpoint.stats.vertices, finish.stats.vertices);
+  assert.equal(midpoint.baseMin, 4);
+  assert.ok(finish.heights.every(height => height === 6));
 });

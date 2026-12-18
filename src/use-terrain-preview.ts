@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Config } from './config';
 import type { Terrain } from './terrain';
-import { applyPreviewDelta, type TerrainRequest, type TerrainResponse } from './terrain-preview';
+import { applyPreviewDelta, blendPreviewToExact, type TerrainRequest, type TerrainResponse } from './terrain-preview';
 
 function createWorker() {
   return new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
@@ -16,12 +16,12 @@ export function useTerrainPreview(config: Config, previewId?: string) {
   const [draft, setDraft] = useState(false);
   const [pending, setPending] = useState(true);
   const [error, setError] = useState('');
-  const [releases, setReleases] = useState(0);
-  const lastRelease = useRef(0);
+  const displayed = useRef<{ terrain: Terrain; draft: boolean }>(undefined);
+  const refineNow = useRef<() => void>(undefined);
   const lastValid = useRef<{ id: number; config: Config; previewId?: string; terrain: Terrain }>(undefined);
   const nextReference = useRef(0);
   const sliderEdit = useRef(false);
-  const pointer = useRef<{ id: number; edited: boolean }>(undefined);
+  const pointer = useRef<number>(undefined);
   const live = useRef<{ worker?: Worker; running?: LiveJob; queued?: LiveJob; session: number; acceptsResults: boolean }>({
     session: 0, acceptsResults: false,
   });
@@ -39,6 +39,7 @@ export function useTerrainPreview(config: Config, previewId?: string) {
         const terrain = full && data.reference && finished.reference?.id === full.id
           ? applyPreviewDelta(full.terrain, data.reference, data.terrain)
           : data.terrain;
+        displayed.current = { terrain, draft: true };
         setTerrain(terrain);
         setDraft(true);
         setError('');
@@ -67,12 +68,12 @@ export function useTerrainPreview(config: Config, previewId?: string) {
     const state = live.current;
     warmPreviewWorker();
     const endGesture = () => {
-      const edited = pointer.current?.edited;
+      if (pointer.current === undefined) return;
       pointer.current = undefined;
-      if (edited) setReleases(count => count + 1);
+      refineNow.current?.();
     };
     const release = (event: PointerEvent) => {
-      if (event.pointerId === pointer.current?.id) endGesture();
+      if (event.pointerId === pointer.current) endGesture();
     };
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
@@ -90,8 +91,6 @@ export function useTerrainPreview(config: Config, previewId?: string) {
     const state = live.current;
     const slider = sliderEdit.current;
     sliderEdit.current = false;
-    const released = lastRelease.current !== releases;
-    lastRelease.current = releases;
     const request = { config, previewId };
     setPending(true);
 
@@ -104,44 +103,82 @@ export function useTerrainPreview(config: Config, previewId?: string) {
         ? { id: full.id, config: full.config } : undefined;
       state.queued = { ...request, interactive: true, session: state.session, reference };
       sendNextPreview();
-      if (pointer.current !== undefined && !released) return;
-    } else if (!released) {
+    } else {
       state.session++;
       state.acceptsResults = false;
       state.queued = undefined;
     }
     let worker: Worker | undefined;
+    let handle: number;
+    let animation: number | undefined;
+    let started = false;
+    function settle(terrain: Terrain | undefined, error?: string) {
+      displayed.current = terrain ? { terrain, draft: false } : undefined;
+      setTerrain(terrain);
+      setDraft(false);
+      setError(error ?? '');
+      setPending(false);
+    }
     function finish(data: TerrainResponse) {
       worker?.terminate();
       state.session++;
       state.acceptsResults = false;
       state.queued = undefined;
-      if (data.terrain) lastValid.current = { ...request, id: ++nextReference.current, terrain: data.terrain };
-      setTerrain(lastValid.current?.terrain);
-      setDraft(false);
-      setError(data.error ?? '');
-      setPending(false);
+      const exact = data.terrain;
+      if (!exact) {
+        settle(lastValid.current?.terrain, data.error);
+        return;
+      }
+      lastValid.current = { ...request, id: ++nextReference.current, terrain: exact };
+      const previous = displayed.current;
+      const from = previous?.terrain.chunk;
+      const to = exact.chunk;
+      if (!slider || !previous?.draft || !from || from.resolution !== to.resolution
+        || from.width !== to.width || from.length !== to.length || from.x !== to.x || from.z !== to.z) {
+        settle(exact);
+        return;
+      }
+      const source = previous.terrain, target = exact;
+      const start = performance.now();
+      function blend(now: number) {
+        const t = Math.max(0, Math.min(1, (now - start) / 220));
+        if (t === 1) {
+          settle(exact);
+          return;
+        }
+        const terrain = blendPreviewToExact(source, target, t * t * (3 - 2 * t));
+        displayed.current = { terrain, draft: true };
+        setTerrain(terrain);
+        animation = requestAnimationFrame(blend);
+      }
+      animation = requestAnimationFrame(blend);
     }
-    const handle = window.setTimeout(() => {
+    function startExact() {
+      if (started) return;
+      started = true;
+      clearTimeout(handle);
       worker = createWorker();
       worker.onmessage = ({ data }: MessageEvent<TerrainResponse>) => finish(data);
       worker.onerror = () => finish({ error: 'Terrain generation stopped unexpectedly.' });
       worker.postMessage(request);
-    }, released ? 0 : slider ? 100 : 180);
+    }
+    // Refine during a pause in the drag as well. Releasing starts any queued
+    // work immediately, while an already-running exact simulation carries on.
+    handle = window.setTimeout(startExact, slider ? 140 : 180);
+    refineNow.current = slider ? startExact : undefined;
     return () => {
+      refineNow.current = undefined;
       clearTimeout(handle);
+      if (animation !== undefined) cancelAnimationFrame(animation);
       worker?.terminate();
     };
-  }, [config, previewId, releases]);
+  }, [config, previewId]);
 
   return {
     terrain, draft, pending, error,
     beginSlider: (event: React.PointerEvent<HTMLInputElement>) => {
-      if (event.isPrimary && event.button === 0) pointer.current = { id: event.pointerId, edited: false };
+      if (event.isPrimary && event.button === 0) pointer.current = event.pointerId;
     },
-    markSliderEdit: () => {
-      sliderEdit.current = true;
-      if (pointer.current) pointer.current.edited = true;
-    },
+    markSliderEdit: () => { sliderEdit.current = true; },
   };
 }

@@ -10,16 +10,22 @@ export interface TerrainRequest {
 }
 export interface TerrainResponse { terrain?: Terrain; reference?: Terrain; error?: string }
 
-export function interactiveConfig(config: Config): Config {
+export function interactiveConfig(config: Config, resolutionOverride?: number): Config {
   const tuning = config.erosionParameters;
+  const hydraulic = config.erosion?.hydraulic;
   const eroding = Object.values(config.erosion ?? {}).some(Boolean);
-  const resolution = Math.min(config.chunk.resolution, eroding ? 40 : 56);
+  const resolution = resolutionOverride ?? Math.min(config.chunk.resolution, hydraulic ? 64 : eroding ? 40 : 56);
+  const gridRatio = resolution / config.chunk.resolution;
   return {
     ...config,
     chunk: { ...config.chunk, resolution },
-    erosionParameters: eroding ? {
+    erosionParameters: hydraulic && gridRatio < 1 ? {
       ...tuning,
-      rainfall: (tuning?.rainfall ?? erosionControls.rainfall.value) * 0.35,
+      rainfall: (tuning?.rainfall ?? erosionControls.rainfall.value) * 0.8,
+      // Keep distances close to their world-space size on a coarser grid.
+      // The center of the brush still needs a cell for sub-cell radii.
+      brushRadius: 1 + ((tuning?.brushRadius ?? erosionControls.brushRadius.value) - 1) * gridRatio,
+      dropletSteps: Math.max(1, (tuning?.dropletSteps ?? erosionControls.dropletSteps.value) * gridRatio),
     } : tuning,
   };
 }
@@ -75,5 +81,28 @@ export function applyPreviewDelta(full: Terrain, reference: Terrain, draft: Terr
     ...full, heights, slopes, baseHeights, baseMin: baseHeights ? baseMin : min,
     stats: { ...full.stats, min, max, mean: sum / heights.length, maxSlope,
       meanSlope: slopeSum / slopes.length, milliseconds: draft.stats.milliseconds },
+  };
+}
+
+// Briefly reconcile the approximate surface with the exact result. Both
+// surfaces already use the same mesh, so no geometry needs to be swapped.
+export function blendPreviewToExact(from: Terrain, to: Terrain, t: number): Terrain {
+  const mix = (a: number, b: number) => a + (b - a) * t;
+  const heights = from.heights.map((height, i) => mix(height, to.heights[i]));
+  const slopes = from.slopes.map((slope, i) => mix(slope, to.slopes[i]));
+  const sourceBase = from.baseHeights ?? from.heights, targetBase = to.baseHeights ?? to.heights;
+  const baseHeights = from.baseHeights || to.baseHeights ? sourceBase.map((height, i) => mix(height, targetBase[i])) : undefined;
+  let min = Infinity, max = -Infinity, sum = 0, maxSlope = 0, slopeSum = 0, baseMin = Infinity;
+  for (let i = 0; i < heights.length; i++) {
+    min = Math.min(min, heights[i]);
+    max = Math.max(max, heights[i]);
+    sum += heights[i];
+    maxSlope = Math.max(maxSlope, slopes[i]);
+    slopeSum += slopes[i];
+    baseMin = Math.min(baseMin, baseHeights?.[i] ?? heights[i]);
+  }
+  return {
+    ...to, heights, slopes, baseHeights, baseMin,
+    stats: { ...to.stats, min, max, mean: sum / heights.length, maxSlope, meanSlope: slopeSum / slopes.length },
   };
 }

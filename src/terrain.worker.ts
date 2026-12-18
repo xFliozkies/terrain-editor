@@ -20,8 +20,7 @@ worker.onmessage = ({ data }: MessageEvent<TerrainRequest>) => {
       const { id } = data.reference;
       const resolution = config.chunk.resolution;
       if (cachedReference?.id !== id || cachedReference.resolution !== resolution) {
-        const anchor = interactiveConfig(data.reference.config);
-        anchor.chunk.resolution = resolution;
+        const anchor = interactiveConfig(data.reference.config, resolution);
         cachedReference = { id, resolution, terrain: generate(anchor, data.previewId) };
       }
       reference = cachedReference.terrain;

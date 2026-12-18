@@ -51,9 +51,11 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
   };
   const radius = valueOf(tuning, 'brushRadius');
   const lifetime = valueOf(tuning, 'dropletSteps');
+  const wholeSteps = Math.floor(lifetime), extraStep = lifetime - wholeSteps;
+  const brushExtent = Math.floor(radius);
   const brush: { x: number; z: number; offset: number; weight: number }[] = [];
-  for (let z = -radius; z <= radius; z++) {
-    for (let x = -radius; x <= radius; x++) {
+  for (let z = -brushExtent; z <= brushExtent; z++) {
+    for (let x = -brushExtent; x <= brushExtent; x++) {
       const weight = 1 - Math.hypot(x, z) / radius;
       if (weight > 0) brush.push({ x, z, offset: z * size + x, weight });
     }
@@ -89,7 +91,9 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
   for (let drop = 0; drop < droplets; drop++) {
     let x = random() * (size - 1), z = random() * (size - 1);
     let vx = 0, vz = 0, speed = 1, water = 1, sediment = 0;
-    for (let age = 0; age < lifetime; age++) {
+    // Fractional preview lifetimes distribute the extra step without changing rainfall.
+    const steps = wholeSteps + Number(extraStep > 0 && (Math.imul(drop, 0x9e3779b9) >>> 0) / 4294967296 < extraStep);
+    for (let age = 0; age < steps; age++) {
       sample(x, z, true);
       vx = 0.05 * vx - 0.95 * cell.gx;
       vz = 0.05 * vz - 0.95 * cell.gz;
@@ -125,7 +129,7 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
       water *= 0.99;
       x = nextX;
       z = nextZ;
-      if (age === lifetime - 1) {
+      if (age === steps - 1) {
         sample(x, z, true);
         deposit(cell, sediment);
       }
