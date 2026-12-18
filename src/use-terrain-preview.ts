@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Config } from './config';
 import type { Terrain } from './terrain';
-import type { TerrainRequest, TerrainResponse } from './terrain-preview';
+import { applyPreviewDelta, type TerrainRequest, type TerrainResponse } from './terrain-preview';
 
 function createWorker() {
   return new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
@@ -18,7 +18,8 @@ export function useTerrainPreview(config: Config, previewId?: string) {
   const [error, setError] = useState('');
   const [releases, setReleases] = useState(0);
   const lastRelease = useRef(0);
-  const lastValid = useRef<Terrain>(undefined);
+  const lastValid = useRef<{ id: number; config: Config; previewId?: string; terrain: Terrain }>(undefined);
+  const nextReference = useRef(0);
   const sliderEdit = useRef(false);
   const pointer = useRef<{ id: number; edited: boolean }>(undefined);
   const live = useRef<{ worker?: Worker; running?: LiveJob; queued?: LiveJob; session: number; acceptsResults: boolean }>({
@@ -34,7 +35,11 @@ export function useTerrainPreview(config: Config, previewId?: string) {
       const finished = state.running;
       state.running = undefined;
       if (finished?.session === state.session && state.acceptsResults && data.terrain) {
-        setTerrain(data.terrain);
+        const full = lastValid.current;
+        const terrain = full && data.reference && finished.reference?.id === full.id
+          ? applyPreviewDelta(full.terrain, data.reference, data.terrain)
+          : data.terrain;
+        setTerrain(terrain);
         setDraft(true);
         setError('');
       }
@@ -92,7 +97,12 @@ export function useTerrainPreview(config: Config, previewId?: string) {
 
     if (slider) {
       state.acceptsResults = true;
-      state.queued = { ...request, interactive: true, session: state.session };
+      const full = lastValid.current;
+      const reference = full && full.previewId === previewId
+        && full.config.functions === config.functions && full.config.expression === config.expression
+        && full.config.chunk === config.chunk
+        ? { id: full.id, config: full.config } : undefined;
+      state.queued = { ...request, interactive: true, session: state.session, reference };
       sendNextPreview();
       if (pointer.current !== undefined && !released) return;
     } else if (!released) {
@@ -106,8 +116,8 @@ export function useTerrainPreview(config: Config, previewId?: string) {
       state.session++;
       state.acceptsResults = false;
       state.queued = undefined;
-      if (data.terrain) lastValid.current = data.terrain;
-      setTerrain(lastValid.current);
+      if (data.terrain) lastValid.current = { ...request, id: ++nextReference.current, terrain: data.terrain };
+      setTerrain(lastValid.current?.terrain);
       setDraft(false);
       setError(data.error ?? '');
       setPending(false);

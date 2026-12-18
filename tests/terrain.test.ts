@@ -189,3 +189,22 @@ test('interactive terrain previews reduce work without changing saved settings',
   assert.equal(interactiveConfig(alpine).chunk.resolution, 56);
   assert.equal(interactiveConfig({ ...alpine, chunk: { ...alpine.chunk, resolution: 16 } }).chunk.resolution, 16);
 });
+
+test('live previews preserve detailed topology and land exactly on their anchor', async () => {
+  const { applyPreviewDelta, interactiveConfig } = await import('../src/terrain-preview');
+  const project = { ...presets['Hydraulic Mountains'], chunk: { ...presets['Hydraulic Mountains'].chunk, resolution: 64 } };
+  const evaluate = compile(project);
+  const full = generateTerrain(project.chunk, evaluate, project.erosion, project.erosionParameters);
+  const coarse = interactiveConfig(project);
+  const reference = generateTerrain(coarse.chunk, evaluate, coarse.erosion, coarse.erosionParameters);
+  const settled = applyPreviewDelta(full, reference, reference);
+  assert.equal(settled.chunk.resolution, 64);
+  assert.deepEqual(settled.heights, full.heights);
+  assert.deepEqual(settled.slopes, full.slopes);
+  assert.deepEqual(settled.baseHeights, full.baseHeights);
+  const draft = generateTerrain(coarse.chunk, evaluate, coarse.erosion, { ...coarse.erosionParameters, pickup: 0.6 });
+  const adjusted = applyPreviewDelta(full, reference, draft);
+  assert.equal(adjusted.stats.vertices, full.stats.vertices);
+  assert.notDeepEqual(adjusted.heights, full.heights);
+  assert.deepEqual(adjusted.baseHeights, full.baseHeights);
+});
