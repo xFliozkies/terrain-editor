@@ -82,11 +82,30 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
     }
     return height;
   }
+  function depositAt(index: number, amount: number) {
+    if (amount === 0) return 0;
+    const x = index % size, z = Math.floor(index / size);
+    let rim = -Infinity;
+    if (x > 0) rim = Math.max(rim, heights[index - 1]);
+    if (x < size - 1) rim = Math.max(rim, heights[index + 1]);
+    if (z > 0) rim = Math.max(rim, heights[index - size]);
+    if (z < size - 1) rim = Math.max(rim, heights[index + size]);
+    // Sediment can fill a low point up to its neighboring surface. Any excess
+    // remains suspended instead of accumulating on a single vertex.
+    return Math.min(amount, Math.max(0, rim - heights[index]));
+  }
   function deposit({ index, u, v }: typeof cell, amount: number) {
-    heights[index] += amount * (1 - u) * (1 - v);
-    heights[index + 1] += amount * u * (1 - v);
-    heights[index + size] += amount * (1 - u) * v;
-    heights[index + size + 1] += amount * u * v;
+    if (amount === 0) return 0;
+    const east = index + 1, south = index + size, southeast = south + 1;
+    const nw = depositAt(index, amount * (1 - u) * (1 - v));
+    const ne = depositAt(east, amount * u * (1 - v));
+    const sw = depositAt(south, amount * (1 - u) * v);
+    const se = depositAt(southeast, amount * u * v);
+    heights[index] += nw;
+    heights[east] += ne;
+    heights[south] += sw;
+    heights[southeast] += se;
+    return nw + ne + sw + se;
   }
   for (let drop = 0; drop < droplets; drop++) {
     let x = random() * (size - 1), z = random() * (size - 1);
@@ -99,7 +118,7 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
       vz = 0.05 * vz - 0.95 * cell.gz;
       const norm = Math.hypot(vx, vz);
       if (norm === 0 || water < 0.05) {
-        deposit(cell, sediment);
+        deposit(cell, sediment * deposition);
         break;
       }
       vx /= norm;
@@ -110,8 +129,7 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
       const capacity = Math.max(-rise * speed * water * 4, 0.01);
       if (rise > 0 || sediment > capacity) {
         const amount = rise > 0 ? Math.min(rise, sediment) * deposition : (sediment - capacity) * deposition;
-        deposit(cell, amount);
-        sediment -= amount;
+        sediment = Math.max(0, sediment - deposit(cell, amount));
       } else {
         const amount = Math.min((capacity - sediment) * pickup, -rise);
         const { ix, iz } = cell;
@@ -131,7 +149,7 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
       z = nextZ;
       if (age === steps - 1) {
         sample(x, z, true);
-        deposit(cell, sediment);
+        deposit(cell, sediment * deposition);
       }
     }
   }

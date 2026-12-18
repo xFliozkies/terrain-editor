@@ -222,3 +222,15 @@ test('slider refinement interpolates the same mesh between preview and exact ter
   assert.equal(midpoint.baseMin, 4);
   assert.ok(finish.heights.every(height => height === 6));
 });
+
+test('hydraulic sediment fills low points without creating spikes on Fractal Terrain', () => {
+  const project = presets['Fractal Terrain'];
+  const evaluate = compile(project);
+  const original = generateTerrain(project.chunk, evaluate);
+  const eroded = generateTerrain(project.chunk, evaluate, { hydraulic: true });
+  assert.ok(eroded.stats.max < original.stats.max);
+  assert.ok(eroded.stats.maxSlope <= original.stats.maxSlope + 1e-8);
+  assert.ok(eroded.heights.some((height, i) => height > original.heights[i] + 0.5));
+  const withoutDeposition = generateTerrain(project.chunk, evaluate, { hydraulic: true }, { deposition: 0 });
+  assert.ok(withoutDeposition.heights.every((height, i) => height <= original.heights[i]));
+});
