@@ -7,7 +7,7 @@ import {
 import { chunkFields, loadConfig, parseConfig, presets, saveConfig, type Chunk, type Config, type Definition, type Parameter } from './config';
 import { reference } from './math';
 import { controlsByMethod, erosionControls, erosionMethods } from './erosion';
-import type { Terrain } from './terrain';
+import { useTerrainPreview } from './use-terrain-preview';
 import { Viewport, type Mode } from './viewport';
 import './style.css';
 
@@ -82,9 +82,7 @@ function App() {
   const [mode, setMode] = useState<Mode>('Natural');
   const [block, setBlock] = useState(true);
   const [reset, setReset] = useState(0);
-  const [terrain, setTerrain] = useState<Terrain>();
-  const [error, setError] = useState('');
-  const [pending, setPending] = useState(true);
+  const { terrain, draft, pending, error, beginSlider, markSliderEdit } = useTerrainPreview(config, preview);
   const [notice, setNotice] = useState('');
   const [parameterDraft, setParameterDraft] = useState<Parameter>();
   const [modalError, setModalError] = useState('');
@@ -92,27 +90,6 @@ function App() {
   const file = useRef<HTMLInputElement>(null);
   const stage = useRef<HTMLElement>(null);
   const fn = config.functions.find(item => item.id === selected);
-
-  useEffect(() => {
-    let worker: Worker | undefined;
-    const debounce = window.setTimeout(() => {
-      setPending(true);
-      worker = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }: MessageEvent<{ terrain?: Terrain; error?: string }>) => {
-        if (data.terrain) setTerrain(data.terrain);
-        setError(data.error ?? '');
-        setPending(false);
-        worker?.terminate();
-      };
-      worker.onerror = () => {
-        setError('Terrain generation stopped unexpectedly.');
-        setPending(false);
-        worker?.terminate();
-      };
-      worker.postMessage({ config, previewId: preview });
-    }, 180);
-    return () => { clearTimeout(debounce); worker?.terminate(); };
-  }, [config, preview]);
 
   useEffect(() => {
     if (!notice) return;
@@ -298,7 +275,7 @@ function App() {
           <div className="section-title"><SlidersHorizontal size={16} /><h2>Parameters</h2><span className="count">{config.parameters.length}</span><button className="icon-button add" aria-label="Add parameter" title="Add parameter" onClick={() => editParameter()}><Plus size={16} /></button></div>
           <div className="parameter-list">{config.parameters.map(p => <div key={p.id} className="parameter">
             <div className="parameter-top"><button className="parameter-name" title={`Edit ${p.name}`} onClick={() => editParameter(p)}>{p.name}</button><button className="icon-button parameter-settings" aria-label={`Edit ${p.name}`} title={`Edit ${p.name}`} onClick={() => editParameter(p)}><Settings2 size={13} /></button><NumberField label={`${p.name} value`} value={p.value} min={p.min} max={p.max} step={p.step} onChange={value => updateParameter(p.id, value)} /></div>
-            <input type="range" aria-label={`${p.name} slider`} min={p.min} max={p.max} step={p.step} value={p.value} style={{ '--fill': `${(p.value - p.min) / (p.max - p.min) * 100}%` } as React.CSSProperties} onChange={event => updateParameter(p.id, Number(event.target.value))} />
+            <input type="range" aria-label={`${p.name} slider`} min={p.min} max={p.max} step={p.step} value={p.value} style={{ '--fill': `${(p.value - p.min) / (p.max - p.min) * 100}%` } as React.CSSProperties} onPointerDown={beginSlider} onChange={event => { markSliderEdit(); updateParameter(p.id, event.currentTarget.valueAsNumber); }} />
             <div className="range-labels"><span>{p.min}</span><span>{p.max}</span></div>
           </div>)}{!config.parameters.length && <p className="empty">Add a parameter to use it in an expression.</p>}</div>
         </section>
@@ -323,7 +300,7 @@ function App() {
               return <div key={key} className="erosion-control">
                 <div><span>{field.label}</span><NumberField {...field} integer={field.step === 1} value={value} onChange={update} /></div>
                 <input type="range" aria-label={`${field.label} slider`} min={field.min} max={field.max} step={field.step}
-                  value={value} onChange={event => update(event.currentTarget.valueAsNumber)} />
+                  value={value} onPointerDown={beginSlider} onChange={event => { markSliderEdit(); update(event.currentTarget.valueAsNumber); }} />
               </div>;
             })}</div>}</div>;
           })}</div>
@@ -341,7 +318,7 @@ function App() {
         </section>
       </aside>
     </main>
-    <footer className="statusbar"><span className={error ? 'status error' : 'status'}><i />{pending ? 'Generating terrain…' : error ? 'Expression error' : 'Terrain ready'}</span><span className="status-seed">Seed <b>{activeChunk.seed}</b></span><span className="status-end">Terrain Lab <b>MVP</b></span></footer>
+    <footer className="statusbar"><span className={error ? 'status error' : 'status'}><i />{pending ? draft ? 'Live preview · full detail pending' : 'Generating terrain…' : error ? 'Expression error' : 'Terrain ready'}</span><span className="status-seed">Seed <b>{activeChunk.seed}</b></span><span className="status-end">Terrain Lab <b>MVP</b></span></footer>
     {notice && <div role="status" className="toast">{notice}<button className="icon-button" aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={15} /></button></div>}
     {referenceOpen && <div className="modal-backdrop" onClick={() => setReferenceOpen(false)}><section role="dialog" aria-modal="true" aria-label="Built-in function reference" className="modal reference-modal" onClick={event => event.stopPropagation()}>
       <div className="section-title"><BookOpen size={17} /><h2>Built-in function reference</h2><button className="icon-button add" autoFocus aria-label="Close reference" onClick={() => setReferenceOpen(false)}><X size={17} /></button></div>

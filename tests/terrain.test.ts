@@ -175,3 +175,17 @@ test('the Hydraulic Mountains preset adds tunable, bounded fine detail', () => {
   assert.ok(eroded.heights.every((height, i) =>
     height >= baseline.heights[i] - project.erosionParameters.hydraulicDepth - 1e-9));
 });
+
+test('interactive terrain previews reduce work without changing saved settings', async () => {
+  const { interactiveConfig } = await import('../src/terrain-preview');
+  const hydraulic = presets['Hydraulic Mountains'];
+  const original = structuredClone(hydraulic);
+  const preview = interactiveConfig(hydraulic);
+  assert.equal(preview.chunk.resolution, 40);
+  assert.equal(preview.erosionParameters?.rainfall, hydraulic.erosionParameters.rainfall * 0.35);
+  assert.equal(preview.erosionParameters?.hydraulicDepth, hydraulic.erosionParameters.hydraulicDepth);
+  assert.deepEqual(hydraulic, original);
+  const alpine = presets['Alpine Ridge'];
+  assert.equal(interactiveConfig(alpine).chunk.resolution, 56);
+  assert.equal(interactiveConfig({ ...alpine, chunk: { ...alpine.chunk, resolution: 16 } }).chunk.resolution, 16);
+});
