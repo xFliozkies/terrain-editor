@@ -97,6 +97,19 @@ const checked = (value: number) => {
   return value;
 };
 
+// Bind common arities while compiling so sampling does not allocate argument arrays.
+function bindCall(run: Operation, args: Evaluate[]): Evaluate {
+  const [a, b, c, d, e] = args;
+  switch (args.length) {
+    case 1: return (x, z) => checked(run(a(x, z)));
+    case 2: return (x, z) => checked(run(a(x, z), b(x, z)));
+    case 3: return (x, z) => checked(run(a(x, z), b(x, z), c(x, z)));
+    case 4: return (x, z) => checked(run(a(x, z), b(x, z), c(x, z), d(x, z)));
+    case 5: return (x, z) => checked(run(a(x, z), b(x, z), c(x, z), d(x, z), e(x, z)));
+    default: return (x, z) => checked(run(...args.map(arg => arg(x, z))));
+  }
+}
+
 function parse(source: string, variables: Map<string, Evaluate>, resolve: (name: string) => Pick<Builtin, 'run' | 'min' | 'max'>): Evaluate {
   if (source.length > 4000) throw new Error('Expression exceeds 4,000 characters.');
   const tokens = Array.from(source.matchAll(tokenPattern)).filter(token => !/^\s+$/.test(token[0]));
@@ -139,7 +152,7 @@ function parse(source: string, variables: Map<string, Evaluate>, resolve: (name:
         expect(')');
         const { run, min, max } = resolve(token);
         if (args.length < min || args.length > max) throw new Error(`${token} expects ${min === max ? min : max === Infinity ? `at least ${min}` : `${min}–${max}`} arguments.`);
-        left = (x, z) => checked(run(...args.map(arg => arg(x, z))));
+        left = bindCall(run, args);
       } else {
         const variable = variables.get(token);
         if (!variable) throw new Error(`Unknown variable "${token}".`);

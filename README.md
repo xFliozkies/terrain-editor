@@ -34,3 +34,7 @@ Select **Fractal Terrain**, then turn on a method in the **Erosion** panel. Each
 Erosion runs on the sampled heightmap in the terrain worker. It simulates aligned regions of 2 × 2 chunks and gradually fades the erosion effect at the outer region boundaries to preserve matching elevations between neighboring chunks with compatible settings. Elevation and slope analysis reflects the eroded surface.
 
 For a controlled visual comparison, choose **Hydraulic Mountains**, switch the viewport to **Relief**, and hide the geological block. This preset starts with smooth peaks and a 320-cell mesh. Toggle **Hydraulic** to compare the same surface before and after erosion. **Brush radius** controls how widely each droplet removes material, **Max droplet steps** controls its travel limit, and **Sediment smoothing passes** soften small pits and spikes in the hydraulic height change.
+
+## Compare generation performance
+
+From this checkout, run `node --import tsx tools/benchmark-terrain.mjs /path/to/baseline`. Both checkouts need their dependencies installed. The script compares median evaluation and terrain generation times across five measured runs after two warmups, and checks that heights, slopes, and statistics match. Browser rendering time is measured separately.

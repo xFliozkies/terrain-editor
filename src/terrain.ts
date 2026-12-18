@@ -20,6 +20,15 @@ export function generateTerrain(chunk: Chunk, evaluate: (x: number, z: number) =
       throw new Error(`${(error as Error).message} at x=${x.toFixed(4)}, z=${z.toFixed(4)}.`);
     }
   }
+  function derivative(ax: number, az: number, bx: number, bz: number, step: number, center: number) {
+    let a = NaN, b = NaN;
+    try { a = sample(ax, az); } catch { /* Try a one-sided derivative at the domain boundary. */ }
+    try { b = sample(bx, bz); } catch { /* Try the opposite direction. */ }
+    if (Number.isFinite(a) && Number.isFinite(b)) return (b - a) / (2 * step);
+    if (Number.isFinite(b)) return (b - center) / step;
+    if (Number.isFinite(a)) return (center - a) / step;
+    return NaN;
+  }
   const coordinate = (tile: number, span: number, i: number) => i === segments ? (tile + 1) * span : tile * span + i * span / segments;
   const region = erosion && hasActiveErosion(erosion, tuning) ? buildErosionRegion(chunk, sample, erosion, tuning) : undefined;
   const baseHeights = region ? new Float64Array(count) : undefined;
@@ -41,17 +50,11 @@ export function generateTerrain(chunk: Chunk, evaluate: (x: number, z: number) =
         gx = (region.heights[regionIndex + 1] - region.heights[regionIndex - 1]) / (2 * region.dx);
         gz = (region.heights[regionIndex + region.size] - region.heights[regionIndex - region.size]) / (2 * region.dz);
       } else {
-        const derivative = (negative: () => number, positive: () => number, step: number) => {
-          let a = NaN, b = NaN;
-          try { a = negative(); } catch { /* Try a one-sided derivative at the domain boundary. */ }
-          try { b = positive(); } catch { /* Try the opposite direction. */ }
-          if (Number.isFinite(a) && Number.isFinite(b)) return (b - a) / (2 * step);
-          if (Number.isFinite(b)) return (b - y) / step;
-          if (Number.isFinite(a)) return (y - a) / step;
-          throw new Error(`Slope is undefined at x=${x.toFixed(4)}, z=${z.toFixed(4)}.`);
-        };
-        gx = derivative(() => sample(x - dx, z), () => sample(x + dx, z), dx);
-        gz = derivative(() => sample(x, z - dz), () => sample(x, z + dz), dz);
+        gx = derivative(x - dx, z, x + dx, z, dx, y);
+        gz = derivative(x, z - dz, x, z + dz, dz, y);
+      }
+      if (!Number.isFinite(gx) || !Number.isFinite(gz)) {
+        throw new Error(`Slope is undefined at x=${x.toFixed(4)}, z=${z.toFixed(4)}.`);
       }
       const slope = Math.atan(Math.hypot(gx, gz)) * 180 / Math.PI;
       heights[index] = y;

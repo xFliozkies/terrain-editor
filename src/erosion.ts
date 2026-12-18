@@ -51,24 +51,36 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
   };
   const radius = valueOf(tuning, 'brushRadius');
   const lifetime = valueOf(tuning, 'dropletSteps');
-  const brush: { x: number; z: number; weight: number }[] = [];
+  const brush: { x: number; z: number; offset: number; weight: number }[] = [];
   for (let z = -radius; z <= radius; z++) {
     for (let x = -radius; x <= radius; x++) {
       const weight = 1 - Math.hypot(x, z) / radius;
-      if (weight > 0) brush.push({ x, z, weight });
+      if (weight > 0) brush.push({ x, z, offset: z * size + x, weight });
     }
   }
   const brushWeight = brush.reduce((sum, point) => sum + point.weight, 0);
   const step = Math.min(dx, dz);
   const droplets = Math.min(230000, Math.round((size - 1) ** 2 * valueOf(tuning, 'rainfall')));
-  function sample(x: number, z: number) {
+  const cell = { index: 0, ix: 0, iz: 0, u: 0, v: 0, height: 0, gx: 0, gz: 0 };
+  function sample(x: number, z: number, gradient = false) {
     const ix = Math.floor(x), iz = Math.floor(z);
     const index = iz * size + ix, u = x - ix, v = z - iz;
     const nw = heights[index], ne = heights[index + 1], sw = heights[index + size], se = heights[index + size + 1];
     const north = nw + (ne - nw) * u, south = sw + (se - sw) * u;
-    return { index, u, v, height: north + (south - north) * v, gx: ((ne - nw) * (1 - v) + (se - sw) * v) / dx, gz: (south - north) / dz };
+    const height = north + (south - north) * v;
+    if (gradient) {
+      cell.index = index;
+      cell.ix = ix;
+      cell.iz = iz;
+      cell.u = u;
+      cell.v = v;
+      cell.height = height;
+      cell.gx = ((ne - nw) * (1 - v) + (se - sw) * v) / dx;
+      cell.gz = (south - north) / dz;
+    }
+    return height;
   }
-  function deposit({ index, u, v }: ReturnType<typeof sample>, amount: number) {
+  function deposit({ index, u, v }: typeof cell, amount: number) {
     heights[index] += amount * (1 - u) * (1 - v);
     heights[index + 1] += amount * u * (1 - v);
     heights[index + size] += amount * (1 - u) * v;
@@ -78,7 +90,7 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
     let x = random() * (size - 1), z = random() * (size - 1);
     let vx = 0, vz = 0, speed = 1, water = 1, sediment = 0;
     for (let age = 0; age < lifetime; age++) {
-      const cell = sample(x, z);
+      sample(x, z, true);
       vx = 0.05 * vx - 0.95 * cell.gx;
       vz = 0.05 * vz - 0.95 * cell.gz;
       const norm = Math.hypot(vx, vz);
@@ -90,7 +102,7 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
       vz /= norm;
       const nextX = x + vx * step / dx, nextZ = z + vz * step / dz;
       if (nextX < 0 || nextZ < 0 || nextX >= size - 1 || nextZ >= size - 1) break;
-      const rise = sample(nextX, nextZ).height - cell.height;
+      const rise = sample(nextX, nextZ) - cell.height;
       const capacity = Math.max(-rise * speed * water * 4, 0.01);
       if (rise > 0 || sediment > capacity) {
         const amount = rise > 0 ? Math.min(rise, sediment) * deposition : (sediment - capacity) * deposition;
@@ -98,11 +110,11 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
         sediment -= amount;
       } else {
         const amount = Math.min((capacity - sediment) * pickup, -rise);
-        const ix = Math.floor(x), iz = Math.floor(z);
+        const { ix, iz } = cell;
+        const interior = ix >= radius && iz >= radius && ix < size - radius && iz < size - radius;
         for (const point of brush) {
-          const bx = ix + point.x, bz = iz + point.z;
-          if (bx < 0 || bz < 0 || bx >= size || bz >= size) continue;
-          const index = bz * size + bx;
+          if (!interior && (ix + point.x < 0 || iz + point.z < 0 || ix + point.x >= size || iz + point.z >= size)) continue;
+          const index = cell.index + point.offset;
           const remaining = Math.max(0, heights[index] - initial[index] + maxDepth);
           const removed = Math.min(remaining, amount * point.weight / brushWeight);
           heights[index] -= removed;
@@ -113,7 +125,10 @@ function hydraulic({ heights, size, dx, dz }: Grid, seed: number, tuning: Erosio
       water *= 0.99;
       x = nextX;
       z = nextZ;
-      if (age === lifetime - 1) deposit(sample(x, z), sediment);
+      if (age === lifetime - 1) {
+        sample(x, z, true);
+        deposit(cell, sediment);
+      }
     }
   }
   const settlingPasses = valueOf(tuning, 'settlingPasses');

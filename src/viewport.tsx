@@ -154,6 +154,7 @@ function createScene(host: HTMLDivElement, orientation: HTMLDivElement) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
   host.append(renderer.domElement);
@@ -179,7 +180,6 @@ function createScene(host: HTMLDivElement, orientation: HTMLDivElement) {
     const overlapping = Math.abs(axisX.x - axisZ.x) < 0.62 && Math.abs(axisX.y - axisZ.y) < 0.55;
     orientation.classList.toggle('axis-labels-close', overlapping);
   }
-  controls.addEventListener('change', updateOrientation);
   updateOrientation();
   const hemi = new THREE.HemisphereLight('#fff5de', '#736757', 1.65);
   const sun = new THREE.DirectionalLight('#fff0d7', 2.5);
@@ -227,27 +227,41 @@ function createScene(host: HTMLDivElement, orientation: HTMLDivElement) {
     sun.position.set(-extent, extent * (relief ? 0.48 : 1.7) + centerY, extent * (relief ? 0.34 : -0.6));
     sun.shadow.normalBias = extent / (relief ? 340 : 420);
   }
-  let animation = 0;
+  let animation: number | undefined;
+  function requestRender() {
+    animation ??= requestAnimationFrame(render);
+  }
   function render() {
-    animation = requestAnimationFrame(render);
+    animation = undefined;
     controls.update();
     renderer.render(scene, camera);
   }
+  function updateCamera() {
+    updateOrientation();
+    requestRender();
+  }
+  function updateScene() {
+    renderer.shadowMap.needsUpdate = true;
+    requestRender();
+  }
+  controls.addEventListener('change', updateCamera);
+  renderer.domElement.addEventListener('webglcontextrestored', updateScene);
   function resize() {
     const width = host.clientWidth, height = host.clientHeight;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    requestRender();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
-  render();
   return {
     setBlockVisible(visible: boolean) {
       blockShown = visible;
       block.visible = visible && surface.visible;
+      updateScene();
     },
     reset() {
       controls.enableDamping = false;
@@ -257,6 +271,7 @@ function createScene(host: HTMLDivElement, orientation: HTMLDivElement) {
       camera.position.copy(new THREE.Vector3(1.03, 0.89, 1.32).normalize().multiplyScalar(distance)).add(controls.target);
       controls.update();
       controls.enableDamping = true;
+      requestRender();
     },
     update(terrain: Terrain) {
       const { chunk, stats, heights } = terrain;
@@ -300,17 +315,20 @@ function createScene(host: HTMLDivElement, orientation: HTMLDivElement) {
       camera.updateProjectionMatrix();
       controls.minDistance = extent * 0.06;
       controls.maxDistance = extent * 12;
+      updateScene();
     },
     paint(terrain: Terrain, mode: Mode) {
       currentMode = mode;
       lightTerrain();
       surfaceMaterial.wireframe = mode === 'Wireframe';
       paintSurface(surface.geometry, terrain, mode);
+      updateScene();
     },
     dispose() {
-      cancelAnimationFrame(animation);
+      if (animation !== undefined) cancelAnimationFrame(animation);
       observer.disconnect();
-      controls.removeEventListener('change', updateOrientation);
+      controls.removeEventListener('change', updateCamera);
+      renderer.domElement.removeEventListener('webglcontextrestored', updateScene);
       controls.dispose();
       surface.geometry.dispose();
       surfaceMaterial.dispose();
