@@ -1,0 +1,52 @@
+{
+  "surfaceColors": {
+    "low": "#294f62",
+    "middle": "#477d8d",
+    "upper": "#bfb296",
+    "high": "#6d8749",
+    "rock": "#858078"
+  },
+  "functions": [
+    {
+      "id": "shore_offset",
+      "name": "shore_offset",
+      "expression": "x - 310 - 62 * sin(z / 118) - 44 * noise(19,z / 150)"
+    },
+    {
+      "id": "coastal_slope",
+      "name": "coastal_slope",
+      "expression": "0.04 * shore_offset(x,z)"
+    },
+    {
+      "id": "cliffs",
+      "name": "cliffs",
+      "expression": "65 / (1 + exp(-(shore_offset(x,z) - 55) / 10))"
+    },
+    {
+      "id": "upland",
+      "name": "upland",
+      "expression": "12 * fbm(x / 100,z / 100,4) / (1 + exp(-(shore_offset(x,z) - 85) / 18))"
+    }
+  ],
+  "parameters": [],
+  "expression": "coastal_slope(x,z) + cliffs(x,z) + upland(x,z)",
+  "chunk": {
+    "width": 800,
+    "length": 800,
+    "resolution": 320,
+    "seed": 251,
+    "x": 0,
+    "z": 0,
+    "depth": 10,
+    "scale": 1
+  },
+  "layerColors": [
+    "#687d4e",
+    "#b4a58b",
+    "#7b8583",
+    "#9ba4a0",
+    "#636f6e",
+    "#87908a",
+    "#4d595a"
+  ]
+}

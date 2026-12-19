@@ -1,0 +1,92 @@
+{
+  "surfaceColors": {
+    "low": "#725739",
+    "middle": "#a37a52",
+    "upper": "#be8e63",
+    "high": "#d7b183",
+    "rock": "#9b5034"
+  },
+  "functions": [
+    {
+      "id": "plateau",
+      "name": "plateau",
+      "expression": "8 * fbm(x / 170, z / 170, 4, 2, 0.45)"
+    },
+    {
+      "id": "gorge_offset",
+      "name": "gorge_offset",
+      "expression": "x - 400 - 58 * sin(z / 115) - 45 * noise(2, z / 145)"
+    },
+    {
+      "id": "gorge",
+      "name": "gorge",
+      "expression": "canyon_depth * (0.68 * exp(-(gorge_offset(x, z) / canyon_width)^4) + 0.32 * exp(-(gorge_offset(x, z) / (1.8 * canyon_width))^4))"
+    },
+    {
+      "id": "west_run",
+      "name": "west_run",
+      "expression": "gorge_offset(0, 265) * -1"
+    },
+    {
+      "id": "east_run",
+      "name": "east_run",
+      "expression": "800 + gorge_offset(0, 565)"
+    },
+    {
+      "id": "west_branch",
+      "name": "west_branch",
+      "expression": "branch_depth * exp(-((z - 265 - 0.27 * (x - west_run(x, z)) - 45 * sin(x / 72) * sin((x - west_run(x, z)) / 180) - 35 * noise(x / 110, 7) * sin((x - west_run(x, z)) / 180)) / (0.8 * canyon_width))^4) * exp(-(max(0, x - west_run(x, z)) / 32)^2)"
+    },
+    {
+      "id": "east_branch",
+      "name": "east_branch",
+      "expression": "0.88 * branch_depth * exp(-((z - 565 + 0.21 * (x - (800 - east_run(x, z))) - 55 * noise(x / 100, 13) * sin((x - (800 - east_run(x, z))) / 180)) / (0.72 * canyon_width))^4) * exp(-(max(0, 800 - east_run(x, z) - x) / 32)^2)"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "canyon_depth",
+      "name": "canyon_depth",
+      "value": 83,
+      "min": 15,
+      "max": 120,
+      "step": 1
+    },
+    {
+      "id": "canyon_width",
+      "name": "canyon_width",
+      "value": 31,
+      "min": 12,
+      "max": 65,
+      "step": 1
+    },
+    {
+      "id": "branch_depth",
+      "name": "branch_depth",
+      "value": 52,
+      "min": 0,
+      "max": 85,
+      "step": 1
+    }
+  ],
+  "expression": "95 + plateau(x, z) - max(gorge(x, z), west_branch(x, z), east_branch(x, z)) + 2 * fbm(x / 22, z / 22, 3)",
+  "chunk": {
+    "width": 800,
+    "length": 800,
+    "resolution": 320,
+    "seed": 91,
+    "x": 0,
+    "z": 0,
+    "depth": 10,
+    "scale": 1
+  },
+  "layerColors": [
+    "#b5885b",
+    "#d29868",
+    "#9e5038",
+    "#cb7951",
+    "#8b493c",
+    "#ac6853",
+    "#69392e"
+  ]
+}

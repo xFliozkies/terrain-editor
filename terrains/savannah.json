@@ -1,0 +1,72 @@
+{
+  "surfaceColors": {
+    "low": "#747940",
+    "middle": "#a39b51",
+    "upper": "#ba9c53",
+    "high": "#cfb37a",
+    "rock": "#8f6749"
+  },
+  "functions": [
+    {
+      "id": "plains",
+      "name": "plains",
+      "expression": "plain_relief * fbm(x / 190, z / 190, 3, 2, 0.34)"
+    },
+    {
+      "id": "outcrops",
+      "name": "outcrops",
+      "expression": "rock_height * max(0, (noise((x + 81) / 76, (z - 133) / 76) - 0.24) / 0.76)^2"
+    },
+    {
+      "id": "drainage",
+      "name": "drainage",
+      "expression": "-channel_depth * exp(-(sin(x / 75 + z / 165 + 0.65 * noise(x / 160, z / 140)) / 0.15)^2)"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "plain_relief",
+      "name": "plain_relief",
+      "value": 7,
+      "min": 0,
+      "max": 18,
+      "step": 0.5
+    },
+    {
+      "id": "rock_height",
+      "name": "rock_height",
+      "value": 30,
+      "min": 0,
+      "max": 55,
+      "step": 0.5
+    },
+    {
+      "id": "channel_depth",
+      "name": "channel_depth",
+      "value": 2.5,
+      "min": 0,
+      "max": 8,
+      "step": 0.5
+    }
+  ],
+  "expression": "10 + plains(x, z) + outcrops(x, z) + drainage(x, z)",
+  "chunk": {
+    "width": 555,
+    "length": 555,
+    "resolution": 256,
+    "seed": 73,
+    "x": 0,
+    "z": 0,
+    "depth": 10,
+    "scale": 1
+  },
+  "layerColors": [
+    "#96914b",
+    "#b78949",
+    "#a66b3e",
+    "#c19b61",
+    "#916747",
+    "#a18362",
+    "#674e40"
+  ]
+}

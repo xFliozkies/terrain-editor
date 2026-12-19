@@ -8,7 +8,7 @@ import { interactiveConfig, type TerrainRequest } from './terrain-preview';
 let cachedReference: { id: number; resolution: number; terrain: Terrain } | undefined;
 
 function generate(config: Config, previewId?: string) {
-  return generateTerrain(config.chunk, compile(config, previewId), config.erosion, config.erosionParameters);
+  return { ...generateTerrain(config.chunk, compile(config, previewId), config.erosion, config.erosionParameters), surfaceStyle: config.surfaceStyle, surfaceColors: config.surfaceColors, layerColors: config.layerColors };
 }
 
 worker.onmessage = ({ data }: MessageEvent<TerrainRequest>) => {

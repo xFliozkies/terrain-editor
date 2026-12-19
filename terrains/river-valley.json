@@ -1,0 +1,82 @@
+{
+  "surfaceColors": {
+    "low": "#284f59",
+    "middle": "#618377",
+    "upper": "#587b42",
+    "high": "#9c9b62",
+    "rock": "#827360"
+  },
+  "functions": [
+    {
+      "id": "river_center",
+      "name": "river_center",
+      "expression": "400 + 72 * sin(z / 88) + 48 * noise(5, z / 155)"
+    },
+    {
+      "id": "river_offset",
+      "name": "river_offset",
+      "expression": "x - river_center(x, z)"
+    },
+    {
+      "id": "valley_sides",
+      "name": "valley_sides",
+      "expression": "valley_relief * (1 - exp(-(river_offset(x, z) / 190)^2)) * (0.85 + 0.25 * fbm(x / 150, z / 150, 3))"
+    },
+    {
+      "id": "riverbed",
+      "name": "riverbed",
+      "expression": "-river_depth * exp(-(river_offset(x, z) / river_width)^4)"
+    },
+    {
+      "id": "ground_detail",
+      "name": "ground_detail",
+      "expression": "(0.18 + 2 * (1 - exp(-(river_offset(x, z) / 100)^2))) * fbm(x / 46, z / 46, 3)"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "valley_relief",
+      "name": "valley_relief",
+      "value": 38,
+      "min": 8,
+      "max": 70,
+      "step": 1
+    },
+    {
+      "id": "river_depth",
+      "name": "river_depth",
+      "value": 4,
+      "min": 1,
+      "max": 10,
+      "step": 0.5
+    },
+    {
+      "id": "river_width",
+      "name": "river_width",
+      "value": 16,
+      "min": 8,
+      "max": 35,
+      "step": 1
+    }
+  ],
+  "expression": "12 - 0.004 * z + valley_sides(x, z) + riverbed(x, z) + ground_detail(x, z)",
+  "chunk": {
+    "width": 800,
+    "length": 800,
+    "resolution": 320,
+    "seed": 117,
+    "x": 0,
+    "z": 0,
+    "depth": 10,
+    "scale": 1
+  },
+  "layerColors": [
+    "#63794f",
+    "#826951",
+    "#b39a72",
+    "#8a8371",
+    "#6c7569",
+    "#909388",
+    "#555e57"
+  ]
+}

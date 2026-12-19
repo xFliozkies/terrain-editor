@@ -1,0 +1,57 @@
+{
+  "surfaceColors": {
+    "low": "#263943",
+    "middle": "#596c77",
+    "upper": "#a7c0c8",
+    "high": "#eef5f4",
+    "rock": "#56616a"
+  },
+  "functions": [
+    {
+      "id": "offset",
+      "name": "offset",
+      "expression": "x - 400 - 92 * sin(z / 137) - 28 * noise(6,z / 280)"
+    },
+    {
+      "id": "channel",
+      "name": "channel",
+      "expression": "17 * exp(-(offset(x,z) / 43)^4)"
+    },
+    {
+      "id": "massifs",
+      "name": "massifs",
+      "expression": "exp(-((x - 155)^2 / 4900 + (z - 265)^2 / 8900)) + 0.95 * exp(-((x - 635)^2 / 5300 + (z - 475)^2 / 7800)) + 0.84 * exp(-((x - 309)^2 / 3400 + (z - 674)^2 / 5100))"
+    },
+    {
+      "id": "peaks",
+      "name": "peaks",
+      "expression": "155 * massifs(x,z) * (0.31 + 0.69 * ridged(x / 65,z / 65,4)) * (1 - exp(-(offset(x,z) / 57)^4))"
+    },
+    {
+      "id": "shelves",
+      "name": "shelves",
+      "expression": "(5 * fbm(x / 120,z / 120,4) + 2 * sin(3 * fbm(x / 82,z / 82,3))) * (1 - exp(-(offset(x,z) / 48)^4))"
+    }
+  ],
+  "parameters": [],
+  "expression": "22 + peaks(x,z) + shelves(x,z) - channel(x,z)",
+  "chunk": {
+    "width": 800,
+    "length": 800,
+    "resolution": 320,
+    "seed": 227,
+    "x": 0,
+    "z": 0,
+    "depth": 10,
+    "scale": 1
+  },
+  "layerColors": [
+    "#a9c6ce",
+    "#799ba8",
+    "#5f7784",
+    "#82929c",
+    "#4d606c",
+    "#667481",
+    "#394852"
+  ]
+}

@@ -3,7 +3,8 @@ import { erosionControls, erosionMethods, type ErosionControl, type ErosionParam
 export interface Definition { id: string; name: string; expression: string }
 export interface Parameter { id: string; name: string; value: number; min: number; max: number; step: number }
 export interface Chunk { width: number; length: number; resolution: number; seed: number; x: number; z: number; depth: number; scale: number }
-export interface Config { functions: Definition[]; parameters: Parameter[]; expression: string; chunk: Chunk; erosion?: ErosionSettings; erosionParameters?: ErosionParameters }
+export const surfaceStyles = ["alpine-pass", "canyon", "cliff-terrain", "coastal-cliffs", "grassland", "river-valley", "savannah", "volcanic-caldera", "cliff"] as const;
+export interface Config { surfaceStyle?: (typeof surfaceStyles)[number]; layerColors?: string[]; surfaceColors?: { low: string; middle: string; upper: string; high: string; rock: string }; functions: Definition[]; parameters: Parameter[]; expression: string; chunk: Chunk; erosion?: ErosionSettings; erosionParameters?: ErosionParameters }
 export const chunkFields = {
   width: { label: 'Width', min: 1, max: 100000, step: 1 },
   length: { label: 'Length', min: 1, max: 100000, step: 1 },
@@ -55,6 +56,18 @@ export function parseConfig(json: string): Config {
   if (!record(input) || !Array.isArray(input.functions) || !Array.isArray(input.parameters) || typeof input.expression !== 'string' || !record(input.chunk)) {
     throw new Error('Expected a Terrain Lab configuration with functions, parameters, an expression, and chunk settings.');
   }
+  if (input.layerColors !== undefined && (!Array.isArray(input.layerColors) || input.layerColors.length !== 7
+    || input.layerColors.some(color => typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)))) {
+    throw new Error('Expected seven geological layer colors.');
+  }
+  if (input.surfaceColors !== undefined) {
+    const colors = input.surfaceColors;
+    if (!record(colors) || ["low", "middle", "upper", "high", "rock"].some(key => {
+      const value = colors[key];
+      return typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value);
+    })) throw new Error("Invalid surface colors.");
+  }
+  if (input.surfaceStyle !== undefined && !surfaceStyles.some(style => style === input.surfaceStyle)) throw new Error("Invalid surface style.");
   if (input.erosion !== undefined && (!record(input.erosion)
     || Object.entries(input.erosion).some(([method, enabled]) => !Object.hasOwn(erosionMethods, method) || typeof enabled !== 'boolean'))) {
     throw new Error('Invalid erosion settings.');

@@ -1,0 +1,85 @@
+{
+  "surfaceColors": {
+    "low": "#465c2f",
+    "middle": "#627f39",
+    "upper": "#8aa451",
+    "high": "#a5ad66",
+    "rock": "#8c7957"
+  },
+  "functions": [
+    {
+      "id": "hills",
+      "name": "hills",
+      "expression": "hill_height * (0.8 * noise(x / 145, z / 145) + 0.32 * noise((x + 78) / 66, (z - 30) / 66))"
+    },
+    {
+      "id": "meadow",
+      "name": "meadow",
+      "expression": "-swale_depth * exp(-((sin((x + 4 * variation(x, z)) / 48 + 0.45 * sin(z / 59))) / 0.33)^2)"
+    },
+    {
+      "id": "turf",
+      "name": "turf",
+      "expression": "ground_detail * fbm(x / 30, z / 30, 3, 2, 0.4)"
+    },
+    {
+      "id": "variation",
+      "name": "variation",
+      "expression": "variation_strength * noise((x + 237) / 105, (z - 182) / 105)"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "hill_height",
+      "name": "hill_height",
+      "value": 17,
+      "min": 0,
+      "max": 35,
+      "step": 0.5
+    },
+    {
+      "id": "swale_depth",
+      "name": "swale_depth",
+      "value": 1.4,
+      "min": 0,
+      "max": 4,
+      "step": 0.1
+    },
+    {
+      "id": "ground_detail",
+      "name": "ground_detail",
+      "value": 0.55,
+      "min": 0,
+      "max": 2,
+      "step": 0.05
+    },
+    {
+      "id": "variation_strength",
+      "name": "variation_strength",
+      "value": 7,
+      "min": 0,
+      "max": 14,
+      "step": 0.5
+    }
+  ],
+  "expression": "22 + hills(x, z) + meadow(x, z) + turf(x, z) + variation(x, z)",
+  "chunk": {
+    "width": 555,
+    "length": 555,
+    "resolution": 256,
+    "seed": 42,
+    "x": 0,
+    "z": 0,
+    "depth": 9,
+    "scale": 1
+  },
+  "layerColors": [
+    "#687c43",
+    "#79563d",
+    "#986e4a",
+    "#b39268",
+    "#8b795c",
+    "#a08e73",
+    "#635c50"
+  ]
+}
