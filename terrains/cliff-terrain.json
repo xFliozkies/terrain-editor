@@ -1,0 +1,66 @@
+{
+  "surfaceColors": {
+    "low": "#304a32",
+    "middle": "#54744d",
+    "upper": "#989777",
+    "high": "#b2ac92",
+    "rock": "#77736e"
+  },
+  "functions": [
+    {
+      "id": "near_edge",
+      "name": "near_edge",
+      "expression": "x - (240 + 82 * exp(-((z - 235) / 104)^2) + 25 * noise(15,z / 103))"
+    },
+    {
+      "id": "far_edge",
+      "name": "far_edge",
+      "expression": "x - (612 - 52 * exp(-((z - 510) / 116)^2) + 28 * noise(23,z / 138))"
+    },
+    {
+      "id": "near_cliff",
+      "name": "near_cliff",
+      "expression": "cliff_height * (0.84 / (1 + exp(near_edge(x,z) / 4.5)) + 0.16 / (1 + exp((near_edge(x,z) - 33) / 16)))"
+    },
+    {
+      "id": "far_cliff",
+      "name": "far_cliff",
+      "expression": "0.91 * cliff_height * (0.79 / (1 + exp(-far_edge(x,z) / 7)) + 0.21 / (1 + exp(-(far_edge(x,z) + 58) / 22)))"
+    },
+    {
+      "id": "ground",
+      "name": "ground",
+      "expression": "7 * fbm(x / 150,z / 150,4) + 2.2 * ridged(x / 43,z / 43,3)"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "cliff_height",
+      "name": "cliff_height",
+      "value": 170,
+      "min": 35,
+      "max": 230,
+      "step": 1
+    }
+  ],
+  "expression": "15 + ground(x,z) + near_cliff(x,z) + far_cliff(x,z)",
+  "chunk": {
+    "width": 800,
+    "length": 800,
+    "resolution": 320,
+    "seed": 184,
+    "x": 0,
+    "z": 0,
+    "depth": 14,
+    "scale": 1
+  },
+  "layerColors": [
+    "#68734c",
+    "#9f9684",
+    "#696962",
+    "#8c8276",
+    "#5c5b56",
+    "#746a61",
+    "#494845"
+  ]
+}

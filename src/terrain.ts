@@ -1,4 +1,4 @@
-import type { Chunk } from './config';
+import type { Chunk, Config } from './config';
 import { erodeHeightmap, hasActiveErosion, type ErosionParameters, type ErosionSettings } from './erosion';
 
 export function generateTerrain(chunk: Chunk, evaluate: (x: number, z: number) => number, erosion?: ErosionSettings, tuning?: ErosionParameters) {
@@ -68,7 +68,7 @@ export function generateTerrain(chunk: Chunk, evaluate: (x: number, z: number) =
   }
   return { chunk, heights, baseHeights, baseMin, slopes, stats: { min, max, mean: sum / count, maxSlope, meanSlope: slopeSum / count, vertices: count, triangles: segments ** 2 * 2, milliseconds: performance.now() - start } };
 }
-export type Terrain = ReturnType<typeof generateTerrain>;
+export type Terrain = ReturnType<typeof generateTerrain> & Pick<Config, "surfaceStyle" | "surfaceColors" | "layerColors">;
 
 // Simulate four chunks together. At boundaries between regions, taper only the
 // erosion delta to zero so independently generated neighbors still share edges.

@@ -6,6 +6,16 @@ import type { Terrain } from './terrain';
 export type Mode = 'Natural' | 'Relief' | 'Elevation' | 'Slope' | 'Wireframe';
 const axisColors = { x: '#ffae71', z: '#80c8ff' };
 const natural = ['#474f36', '#69734a', '#8c8b5f', '#a8a17c', '#ccc4a7'].map(color => new THREE.Color(color));
+const terrainPalettes = {
+  "alpine-pass": ["#263943", "#596c77", "#a7c0c8", "#eef5f4", "#56616a"],
+  "canyon": ["#725739", "#a37a52", "#be8e63", "#d7b183", "#9b5034"],
+  "cliff-terrain": ["#304a32", "#54744d", "#989777", "#b2ac92", "#77736e"],
+  "coastal-cliffs": ["#294f62", "#477d8d", "#bfb296", "#6d8749", "#858078"],
+  "grassland": ["#465c2f", "#627f39", "#8aa451", "#a5ad66", "#8c7957"],
+  "river-valley": ["#284f59", "#618377", "#587b42", "#9c9b62", "#827360"],
+  "savannah": ["#747940", "#a39b51", "#ba9c53", "#cfb37a", "#8f6749"],
+  "volcanic-caldera": ["#4a4840", "#59534b", "#75716d", "#958175", "#3d3838"],
+};
 const elevation = ['#283b89', '#387ec0', '#52c6ac', '#f3ce62', '#e36135'].map(color => new THREE.Color(color));
 const gradient = ['#39535e', '#669777', '#d4ba58', '#e3863a', '#c63e38'].map(color => new THREE.Color(color));
 const rock = ['#72714e', '#776148', '#594739', '#766052', '#4e413e', '#61534c', '#3e3634'].map(color => new THREE.Color(color));
@@ -34,13 +44,24 @@ function paintSurface(geometry: THREE.BufferGeometry, terrain: Terrain, mode: Mo
   const { heights, slopes, stats } = terrain;
   const colors = geometry.getAttribute('color');
   const color = new THREE.Color();
+  const style = terrain.surfaceStyle === 'cliff' ? 'cliff-terrain' : terrain.surfaceStyle;
+  const custom = terrain.surfaceColors;
+  const colorValues = custom
+    ? [custom.low, custom.middle, custom.upper, custom.high, custom.rock]
+    : style && terrainPalettes[style];
+  const terrainColors = colorValues && colorValues.map(color => new THREE.Color(color));
+  const groundColors = terrainColors && terrainColors.slice(0, -1);
+  const stoneColor = terrainColors?.at(-1);
   for (let i = 0; i < heights.length; i++) {
     const relative = (heights[i] - stats.min) / (stats.max - stats.min || 1);
     if (mode === 'Relief') color.set('#958674');
     else if (mode === 'Wireframe') color.set('#a7b185');
     else if (mode === 'Slope') palette(gradient, slopes[i] / 90, color);
     else if (mode === 'Elevation') palette(elevation, relative, color);
-    else {
+    else if (groundColors && stoneColor) {
+      palette(groundColors, relative, color);
+      color.lerp(stoneColor, THREE.MathUtils.smoothstep(slopes[i], 28, 63));
+    } else {
       palette(natural, 0.15 + 0.85 * relative, color);
       color.lerp(rock[1], 0.23 * Math.min(slopes[i] / 60, 1));
     }
@@ -57,6 +78,7 @@ function makeBlock() {
 
 function updateBlock(geometry: THREE.BufferGeometry, terrain: Terrain, base: number, datum: number, nominalBase: number) {
   const { chunk, heights, baseHeights } = terrain;
+  const layerColors = terrain.layerColors?.map(color => new THREE.Color(color)) ?? rock;
   const n = chunk.resolution, stride = n + 1;
   const layers = [0, 0.075, 0.18, 0.33, 0.49, 0.62, 0.79, 1];
   const vertices = 4 * n * rock.length * 6 + 6;
@@ -91,16 +113,16 @@ function updateBlock(geometry: THREE.BufferGeometry, terrain: Terrain, base: num
       return [x, y, z] as const;
     };
     for (let layer = 0; layer < rock.length; layer++) {
-      color.copy(rock[layer]);
+      color.copy(layerColors[layer]);
       for (let i = 0; i < n; i++) {
         const a = sample(i, layer), b = sample(i + 1, layer), c = sample(i, layer + 1), d = sample(i + 1, layer + 1);
-        color.copy(rock[layer]).multiplyScalar(0.94 + 0.06 * Math.sin(i * 0.22 + layer * 1.4));
+        color.copy(layerColors[layer]).multiplyScalar(0.94 + 0.06 * Math.sin(i * 0.22 + layer * 1.4));
         vertex(...a); vertex(...b); vertex(...c);
         vertex(...b); vertex(...d); vertex(...c);
       }
     }
   }
-  color.copy(rock[6]);
+  color.copy(layerColors[6]);
   for (const index of [0, 1, 2, 0, 2, 3]) vertex(corners[index][0], base, corners[index][1]);
   positions.needsUpdate = true;
   colors.needsUpdate = true;

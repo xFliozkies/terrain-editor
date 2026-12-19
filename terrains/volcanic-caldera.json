@@ -1,0 +1,74 @@
+{
+  "surfaceColors": {
+    "low": "#4a4840",
+    "middle": "#59534b",
+    "upper": "#75716d",
+    "high": "#958175",
+    "rock": "#3d3838"
+  },
+  "functions": [
+    {
+      "id": "radius",
+      "name": "radius",
+      "expression": "sqrt(((x - 400) / 1.08)^2 + (z - 400)^2) + 24 * noise(x / 130, z / 130)"
+    },
+    {
+      "id": "rim",
+      "name": "rim",
+      "expression": "rim_height * exp(-((radius(x, z) - 218) / 69)^2) * (1 - 0.70 * exp(-((x - 610)^2 + (z - 390)^2) / 2500))"
+    },
+    {
+      "id": "basin",
+      "name": "basin",
+      "expression": "-basin_depth * exp(-(radius(x, z) / 167)^4)"
+    },
+    {
+      "id": "cone",
+      "name": "cone",
+      "expression": "34 * exp(-((x - 352)^2 + (z - 438)^2) / 2350) - 12 * exp(-((x - 352)^2 + (z - 438)^2) / 185)"
+    },
+    {
+      "id": "rock_detail",
+      "name": "rock_detail",
+      "expression": "4 * fbm(x / 55, z / 55, 4, 2, 0.45)"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "rim_height",
+      "name": "rim_height",
+      "value": 94,
+      "min": 30,
+      "max": 150,
+      "step": 1
+    },
+    {
+      "id": "basin_depth",
+      "name": "basin_depth",
+      "value": 24,
+      "min": 0,
+      "max": 40,
+      "step": 1
+    }
+  ],
+  "expression": "44 + rim(x, z) + basin(x, z) + cone(x, z) + rock_detail(x, z)",
+  "chunk": {
+    "width": 800,
+    "length": 800,
+    "resolution": 320,
+    "seed": 161,
+    "x": 0,
+    "z": 0,
+    "depth": 10,
+    "scale": 1
+  },
+  "layerColors": [
+    "#71665c",
+    "#534946",
+    "#8d6555",
+    "#494c53",
+    "#706567",
+    "#575258",
+    "#393940"
+  ]
+}
